@@ -51,19 +51,25 @@ export const handPieces = (position: Position, color: Color) => {
 /**
  * 盤上の移動と駒打ちから合法手を列挙する。
  * @param position 手番を含む局面。
+ * @param capturesOnly 駒を取る手だけを列挙するか。
  * @returns 成りと不成を区別した指し手。
  */
-export const legalMoves = (position: Position): Move[] => {
+export const legalMoves = (position: Position, capturesOnly = false): Move[] => {
   const moves: Move[] = []
   const sources: (Square | PieceType)[] = Square.all.filter((square) =>
     position.board.at(square)?.color === position.color,
   )
-  position.hand(position.color).forEach((type, count) => {
-    if (count > 0) sources.push(type)
+  if (!capturesOnly) {
+    position.hand(position.color).forEach((type, count) => {
+      if (count > 0) sources.push(type)
+    })
+  }
+  const targets = Square.all.filter((square) => {
+    const piece = position.board.at(square)
+    return piece ? piece.color !== position.color && piece.type !== PieceType.KING : !capturesOnly
   })
   for (const source of sources) {
-    for (const target of Square.all) {
-      if (position.board.at(target)?.type === PieceType.KING) continue
+    for (const target of targets) {
       const move = position.createMove(source, target)
       if (!move) continue
       if (position.isValidMove(move)) moves.push(move)

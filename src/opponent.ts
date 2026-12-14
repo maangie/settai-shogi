@@ -1,4 +1,6 @@
 import {PieceType, unpromotedPieceType} from '../vendor/tsshogi/src/piece'
+import type {Move} from '../vendor/tsshogi/src/move'
+import {Square} from '../vendor/tsshogi/src/square'
 import type {Position} from '../vendor/tsshogi/src/position'
 import {chooseReply} from './reply.mjs'
 import {advance, legalMoves} from './rules'
@@ -16,6 +18,25 @@ const values: Partial<Record<PieceType, number>> = {
 const value = (type: PieceType | null) => type ? values[unpromotedPieceType(type)] ?? 0 : 0
 
 /**
+ * 相手が次の一手で得られる最大の駒得を調べる。
+ * @param position 応手候補を指した後の局面。
+ * @param captures 相手が駒を取れる合法手。
+ * @returns 最大の駒得。守りの利きによる取り返しも考慮する。
+ */
+const captureThreat = (position: Position, captures: Move[]) => {
+  let largestGain = 0
+  for (const move of captures) {
+    const captured = value(move.capturedPieceType)
+    if (captured <= largestGain) continue
+    const next = advance(position, move.usi)
+    const defended = next?.board.hasPower(move.to, next.color) ?? false
+    const cost = defended ? value(move.pieceType) : 0
+    largestGain = Math.max(largestGain, captured - cost)
+  }
+  return largestGain
+}
+
+/**
  * 既存エンジンの接続まで使う簡易応手を選ぶ。
  * @param position 後手番の局面。
  * @param capturedValue 先手の直前の駒得。
@@ -24,16 +45,20 @@ const value = (type: PieceType | null) => type ? values[unpromotedPieceType(type
  */
 export const selectReply = (position: Position, capturedValue: number, ply: number) => {
   const candidates = legalMoves(position).map((move, index) => {
-    const next = advance(position, move.usi)
-    const recaptured = next?.board.hasPower(move.to, next.color) ?? false
+    const next = position.clone()
+    next.doMove(move)
+    const opponentCaptures = legalMoves(next, true)
     const captureValue = value(move.capturedPieceType)
+    const recaptured = opponentCaptures.some((reply) => reply.to.equals(move.to))
     const recaptureValue = recaptured ? value(move.pieceType) : 0
-    const advanceBonus = move.to.rank * 0.06 + (5 - Math.abs(5 - move.to.file)) * 0.04
-    const variety = ((index * 17 + ply * 13) % 29) / 100
-    const kingPenalty = move.pieceType === PieceType.KING ? 0.5 : 0
+    const advanceBonus = move.from instanceof Square ? (move.to.rank - move.from.rank) * 0.16 : -0.15
+    const variety = ((index * 17 + ply * 13) % 29) / 300
+    const kingPenalty = move.pieceType === PieceType.KING ? 0.7 : 0
     const captureCost = captureValue ? value(move.pieceType) * 0.06 : 0
-    return {move: move.usi, score: captureValue - recaptureValue + advanceBonus + variety +
-      (move.promote ? 1 : 0) - kingPenalty - captureCost, captureValue, recaptureValue}
+    const risk = Math.max(recaptureValue, captureThreat(next, opponentCaptures))
+    const score = captureValue - risk * 1.25 + advanceBonus + variety - kingPenalty - captureCost +
+      (move.promote ? 0.8 : 0) + (next.checked ? 0.25 : 0)
+    return {move: move.usi, score, captureValue, recaptureValue}
   })
   return candidates.length ? chooseReply({capturedValue, candidates}) : null
 }
