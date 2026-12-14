@@ -9,6 +9,11 @@ body { margin: 0; }
 main { max-width: 960px; margin: auto; padding: clamp(16px, 5vw, 56px); }
 h1 { margin: 0; font-family: "Hiragino Mincho ProN", YuMincho, serif; font-size: clamp(2rem, 6vw, 4rem); }
 header p { margin: 8px 0 28px; color: #5d5146; }
+header { margin-bottom: 18px; }
+.hand, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hand { min-height: 44px; margin: 6px 0; }
+.hand button[aria-pressed="true"] { background: #e4edc7; color: #203e32; }
+.actions + .actions { margin-top: 10px; }
 .layout { display: grid; grid-template-columns: minmax(0, 540px) minmax(200px, 1fr); gap: 24px; }
 #board {
   display: grid;

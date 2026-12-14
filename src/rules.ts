@@ -1,5 +1,6 @@
 import {Color} from '../vendor/tsshogi/src/color'
-import {standardPieceName} from '../vendor/tsshogi/src/piece'
+import {PieceType, pieceTypeToSFEN, standardPieceName} from '../vendor/tsshogi/src/piece'
+import type {Move} from '../vendor/tsshogi/src/move'
 import {Position} from '../vendor/tsshogi/src/position'
 import {Square} from '../vendor/tsshogi/src/square'
 
@@ -31,7 +32,43 @@ export const boardCells = (position: Position) =>
     }
   })
 
-const first = advance(new Position(), '7g7f')
-const second = first && advance(first, '3c3d')
-if (!second) throw new Error('試作の開始局面を作成できません')
-export const demoPosition = second
+/**
+ * 持ち駒の名前、枚数、USI の駒打ち接頭辞を取得する。
+ * @param position 局面。
+ * @param color 持ち駒の所有者。
+ * @returns 枚数が1枚以上の持ち駒。
+ */
+export const handPieces = (position: Position, color: Color) => {
+  const pieces: {source: string; name: string; count: number}[] = []
+  position.hand(color).forEach((type, count) => {
+    if (count > 0) {
+      pieces.push({source: pieceTypeToSFEN(type).toUpperCase() + '*', name: standardPieceName(type), count})
+    }
+  })
+  return pieces
+}
+
+/**
+ * 盤上の移動と駒打ちから合法手を列挙する。
+ * @param position 手番を含む局面。
+ * @returns 成りと不成を区別した指し手。
+ */
+export const legalMoves = (position: Position): Move[] => {
+  const moves: Move[] = []
+  const sources: (Square | PieceType)[] = Square.all.filter((square) =>
+    position.board.at(square)?.color === position.color,
+  )
+  position.hand(position.color).forEach((type, count) => {
+    if (count > 0) sources.push(type)
+  })
+  for (const source of sources) {
+    for (const target of Square.all) {
+      if (position.board.at(target)?.type === PieceType.KING) continue
+      const move = position.createMove(source, target)
+      if (!move) continue
+      if (position.isValidMove(move)) moves.push(move)
+      if (source instanceof Square && position.isValidMove(move.withPromote())) moves.push(move.withPromote())
+    }
+  }
+  return moves
+}

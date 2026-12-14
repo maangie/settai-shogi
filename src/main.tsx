@@ -1,124 +1,123 @@
-import {useEffect, useReducer} from 'react'
+import {useEffect, useMemo, useReducer, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {scenarios} from './opening.mjs'
-import {chooseReply} from './reply.mjs'
-import {advance, boardCells, demoPosition} from './rules'
-
-type OpeningMove = keyof typeof scenarios
-type State = {
-  position: typeof demoPosition
-  lastMove: string
-  comment: string
-  pending: OpeningMove | null
-  played: boolean
-  round: number
-  selectedSquare: string | null
-}
-type Action =
-  | {type: 'square'; square: string}
-  | {type: 'reply'; round: number}
-  | {type: 'restart'}
-
-const initial: State = {
-  position: demoPosition,
-  lastMove: '3c3d',
-  comment: 'よろしくお願いします。次の一手をどうぞ。',
-  pending: null,
-  played: false,
-  round: 0,
-  selectedSquare: null,
-}
-
-const openingMoves = Object.keys(scenarios) as OpeningMove[]
+import {Color} from '../vendor/tsshogi/src/color'
+import {initial, reduce} from './match'
+import {boardCells, handPieces, legalMoves} from './rules'
 
 /**
- * 着手、応手、再開を盤面に反映する。
- * @param state 現在の対局状態。
- * @param action 対局で起きた操作。
- * @returns 操作後の対局状態。
- */
-const reduce = (state: State, action: Action): State => {
-  if (action.type === 'restart') return {...initial, round: state.round + 1}
-  if (action.type === 'square') {
-    if (state.played) return state
-    if (action.square === state.selectedSquare) return {...state, selectedSquare: null}
-    const moves = openingMoves.filter((move) => advance(state.position, move))
-    const move = moves.find((candidate) =>
-      candidate.slice(0, 2) === state.selectedSquare && candidate.slice(2, 4) === action.square,
-    )
-    if (!move) {
-      const canSelect = moves.some((candidate) => candidate.startsWith(action.square))
-      return {...state, selectedSquare: canSelect ? action.square : null}
-    }
-    const position = advance(state.position, move)
-    if (!position) return {...state, comment: 'その手は指せません。'}
-    return {
-      ...state,
-      position,
-      lastMove: move,
-      comment: '考えています…',
-      pending: move,
-      played: true,
-      selectedSquare: null,
-    }
-  }
-  if (!state.pending || state.round !== action.round) return state
-  const reply = chooseReply(scenarios[state.pending])
-  const position = advance(state.position, reply.move)
-  if (!position) return {...state, pending: null, comment: '応手を確定できませんでした。'}
-  return {
-    ...state,
-    position,
-    lastMove: reply.move,
-    comment: reply.comment,
-    pending: null,
-  }
-}
-
-/**
- * 序盤の二局面を試せる対局画面を表示する。
- * @returns 着手できる盤面とコメント欄。
+ * 将棋盤、持ち駒、着手操作を表示する。
+ * @returns 対局画面。
  */
 const App = () => {
   const [state, dispatch] = useReducer(reduce, initial)
-  const {pending, round} = state
+  const [source, setSource] = useState('')
+  const [promotion, setPromotion] = useState<string[]>([])
+  const {position, round, ended} = state
+  const ply = state.history.length
+  const thinking = !ended && position.color === Color.WHITE
+  const moves = useMemo(() => ended || thinking ? [] : legalMoves(position), [ended, thinking, position])
+
   useEffect(() => {
-    if (!pending) return
-    const timer = window.setTimeout(() => dispatch({type: 'reply', round}), 500)
+    if (!thinking) return
+    const timer = window.setTimeout(() => dispatch({type: 'reply', round, ply}), 500)
     return () => window.clearTimeout(timer)
-  }, [pending, round])
+  }, [thinking, round, ply])
+
+  const sources = new Set(moves.map((move) => move.usi.slice(0, 2)))
+  const destinations = new Map<string, string[]>()
+  for (const move of moves) {
+    if (!move.usi.startsWith(source) || !source) continue
+    const square = move.to.usi
+    const options = destinations.get(square) ?? []
+    options.push(move.usi)
+    destinations.set(square, options)
+  }
+
+  /** @param move 着手する USI 指し手。 @returns 戻り値なし。 */
+  const playMove = (move: string) => {
+    setSource('')
+    setPromotion([])
+    dispatch({type: 'move', move})
+  }
+
+  /** @param square 選択したマス。 @returns 戻り値なし。 */
+  const pickSquare = (square: string) => {
+    const options = destinations.get(square)
+    if (!options) return setSource(source === square ? '' : square)
+    if (options.length === 1) return playMove(options[0])
+    setPromotion(options)
+  }
+
+  /** @param type 対局を終了または再開する操作。 @returns 戻り値なし。 */
+  const resetSelection = (type: 'restart' | 'resign') => {
+    setSource('')
+    setPromotion([])
+    dispatch({type})
+  }
+
+  /** @param color 持ち駒の所有者。 @returns 持ち駒の表示。 */
+  const renderHand = (color: Color) => {
+    const hand = handPieces(position, color)
+    return (
+      <div className="hand" aria-label={color === Color.BLACK ? '先手の持ち駒' : '後手の持ち駒'}>
+        <span>{color === Color.BLACK ? '先手' : '後手'}の持ち駒</span>
+        {hand.length === 0 && <span>なし</span>}
+        {hand.map(({source: key, name, count}) => color === Color.WHITE ?
+          <span key={key}>{name}×{count}</span> :
+          <button key={key} type="button" disabled={!sources.has(key) || promotion.length > 0}
+            aria-pressed={source === key} onClick={() => setSource(source === key ? '' : key)}>
+            {name}×{count}
+          </button>)}
+      </div>
+    )
+  }
 
   const marked = state.lastMove.slice(2, 4)
-  const moves = state.played ? [] : openingMoves.filter((move) => advance(state.position, move))
-  const sources = new Set(moves.map((move) => move.slice(0, 2)))
-  const destinations = new Set(moves.filter((move) => move.startsWith(state.selectedSquare ?? '-'))
-    .map((move) => move.slice(2, 4)))
-  const prompt = state.selectedSquare ? '光っているマスから移動先を選んでください。' : '８八の角を選んでください。'
   return (
     <main>
-      <header><h1>接待将棋</h1><p>序盤の試作 · ▲７六歩 △３四歩まで</p></header>
+      <header><h1>接待将棋</h1></header>
       <div className="layout">
-        <div id="board" role="group" aria-label="将棋盤">
-          {boardCells(state.position).map(({square, piece, opponent}) => {
-            const source = sources.has(square.usi)
-            const destination = destinations.has(square.usi)
-            const selected = state.selectedSquare === square.usi
-            const label = `${square.file}筋${square.rank}段 ${piece ?? '空き'}`
-            const className = ['cell', square.usi === marked && 'last', selected && 'selected',
-              destination && 'destination'].filter(Boolean).join(' ')
-            return (
-              <button key={square.usi} type="button" className={className} disabled={!source && !destination}
-                aria-label={destination ? `${label}へ指す` : label} aria-pressed={source ? selected : undefined}
-                onClick={() => dispatch({type: 'square', square: square.usi})}>
-                {piece && <span className={opponent ? 'piece opponent' : 'piece'}>{piece}</span>}
-              </button>
-            )
-          })}
+        <div>
+          {renderHand(Color.WHITE)}
+          <div id="board" role="group" aria-label="将棋盤">
+            {boardCells(position).map(({square, piece, opponent}) => {
+              const key = square.usi
+              const destination = destinations.has(key)
+              const className = ['cell', key === marked && 'last', source === key && 'selected',
+                destination && 'destination'].filter(Boolean).join(' ')
+              const label = `${square.file}筋${square.rank}段 ${piece ?? '空き'}`
+              return (
+                <button key={key} type="button" className={className}
+                  disabled={promotion.length > 0 || (!sources.has(key) && !destination)}
+                  aria-label={destination ? `${label}へ指す` : label}
+                  aria-pressed={sources.has(key) ? source === key : undefined} onClick={() => pickSquare(key)}>
+                  {piece && <span className={opponent ? 'piece opponent' : 'piece'}>{piece}</span>}
+                </button>
+              )
+            })}
+          </div>
+          {renderHand(Color.BLACK)}
         </div>
         <section aria-label="対局">
-          {!state.played && <p>{prompt}</p>}
+          {!ended && <p>{thinking ? '後手番' : '先手番'}{position.checked ? '・王手' : ''}</p>}
           <p id="comment" role="status">{state.comment}</p>
-          <button id="restart" type="button" onClick={() => dispatch({type: 'restart'})}>最初から</button>
+          <div role="status">
+            {state.captureReaction && <p>{state.captureReaction}</p>}
+          </div>
+          {promotion.length > 0 && (
+            <div className="actions" role="group" aria-label="成りの選択">
+              {promotion.map((move) => (
+                <button key={move} type="button" onClick={() => playMove(move)}>
+                  {move.endsWith('+') ? '成る' : '成らない'}
+                </button>
+              ))}
+              <button type="button" onClick={() => setPromotion([])}>選び直す</button>
+            </div>
+          )}
+          <div className="actions">
+            {!ended && <button type="button" onClick={() => resetSelection('resign')}>投了</button>}
+            <button id="restart" type="button" onClick={() => resetSelection('restart')}>最初から</button>
+          </div>
         </section>
       </div>
     </main>
