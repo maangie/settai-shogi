@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: テスト・型検査・ビルド
+    runs-on: ubuntu-latest
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Node.js を用意
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: 依存関係をインストール
+        run: npm ci
+      - name: テスト
+        run: npm test
+      - name: 型検査とビルド
+        run: npm run build
