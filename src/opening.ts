@@ -79,7 +79,7 @@ export const scenarios = {
       move: '2b5e', score: 8, captureValue: 8, recaptureValue: 0,
     }, {
       move: '4c4d', score: 0, captureValue: 0, recaptureValue: 0,
-      comment: '５五の角、取ったら何か飛んできそうで……。ひとまず４四をふさいでおきます。',
+      comment: '５五の角、取ったら何か飛んできそう… 👀 ひとまず４四をふさいどこ！',
     }],
   },
   '8h2b+': {
@@ -89,6 +89,108 @@ export const scenarios = {
       move: '3a2b', score: 0, captureValue: 8, recaptureValue: 0,
     }, {
       move: '4c4d', score: -8, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '8h2b': {
+    label: '▲２二角不成',
+    capturedValue: 8,
+    candidates: [{
+      move: '3a2b', score: 0, captureValue: 8, recaptureValue: 0,
+      comment: 'おっ、成らずに角交換か！じゃあ銀で取るね 😄',
+    }, {
+      move: '8c8d', score: -8, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '8h4d': {
+    label: '▲４四角',
+    capturedValue: 0,
+    candidates: [{
+      move: '2b4d', score: 8, captureValue: 8, recaptureValue: 0,
+    }, {
+      move: '8c8d', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: '４四の角、なんか狙いがありそう 👀 先に８四の歩を突いとこ！',
+    }, {
+      move: '3a4b', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '2g2f': {
+    label: '▲２六歩',
+    capturedValue: 0,
+    candidates: [{
+      move: '8c8d', score: 2, captureValue: 0, recaptureValue: 0,
+      comment: '飛車先の歩だね！こっちも突いとこ 😄',
+    }, {
+      move: '4c4d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '6g6f': {
+    label: '▲６六歩',
+    capturedValue: 0,
+    candidates: [{
+      move: '3a4b', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: 'おっ、角道を止めたね。こっちは銀を上げるよ ✨',
+    }, {
+      move: '4c4d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '8h7g': {
+    label: '▲７七角',
+    capturedValue: 0,
+    candidates: [{
+      move: '2b7g+', score: 1, captureValue: 8, recaptureValue: 8,
+      comment: '７七で角交換しよっか。桂で取り返せるね 🔄',
+    }, {
+      move: '8c8d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '2h5h': {
+    label: '▲５八飛',
+    capturedValue: 0,
+    candidates: [{
+      move: '3a4b', score: 2, captureValue: 0, recaptureValue: 0,
+      comment: 'いきなり中飛車！こっちは銀を上げとこ 🛡️',
+    }, {
+      move: '8c8d', score: 1, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '5g5f': {
+    label: '▲５六歩',
+    capturedValue: 0,
+    candidates: [{
+      move: '5c5d', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: '中央の歩だね！こっちも５四に突くよ 👀',
+    }, {
+      move: '8c8d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '9g9f': {
+    label: '▲９六歩',
+    capturedValue: 0,
+    candidates: [{
+      move: '9c9d', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: '９筋の端歩ね。こっちもお付き合いするよ 👋',
+    }, {
+      move: '4c4d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '1g1f': {
+    label: '▲１六歩',
+    capturedValue: 0,
+    candidates: [{
+      move: '1c1d', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: '１筋から来たか！こっちも端を突いとこ 😄',
+    }, {
+      move: '8c8d', score: 0, captureValue: 0, recaptureValue: 0,
+    }],
+  },
+  '3i4h': {
+    label: '▲４八銀',
+    capturedValue: 0,
+    candidates: [{
+      move: '4c4d', score: 1, captureValue: 0, recaptureValue: 0,
+      comment: '銀を上げてきたね。こっちは角道を止めるよ ✨',
+    }, {
+      move: '3a4b', score: 0, captureValue: 0, recaptureValue: 0,
     }],
   },
 } satisfies Record<string, Scenario>

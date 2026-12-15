@@ -123,7 +123,7 @@ export const selectReply = (position: Position, capturedValue: number, ply: numb
      */
     ({next}) => next.checked && !legalMoves(next).length
   )
-  if (mate) return {move: mate.move, comment: '詰みですね。対局ありがとうございました。', overlooked: false}
+  if (mate) return {move: mate.move, comment: '詰みだね！対局ありがと〜 👋', overlooked: false}
   const shortlist = candidates.slice(0, 10)
   const safe = candidates.find(
     /**

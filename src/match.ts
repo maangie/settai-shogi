@@ -45,7 +45,7 @@ export const initial: Match = {
   position: startingPosition,
   history: [{sfen: startingPosition.sfen, checked: false}],
   lastMove: '',
-  comment: 'よろしくお願いします。',
+  comment: 'よし、始めよっか！よろしくね 👋😊',
   captureReaction: '',
   ended: false,
   round: 0,
@@ -89,10 +89,11 @@ const repetition = (history: History[]) => {
        */
       ({checked}) => checked
     )) {
-      return (start + parity) % 2 === 0 ? '先手の連続王手で後手の勝ちです。' : '後手の連続王手で先手の勝ちです。'
+      if ((start + parity) % 2 === 0) return '先手の連続王手で、今回はこっちの勝ちだね 🔁'
+      return '後手の連続王手だ。そっちの勝ちだね 🔁'
     }
   }
-  return '千日手で引き分けです。'
+  return '同じ局面が４回！千日手で引き分けだね 🔁🤝'
 }
 
 /**
@@ -110,16 +111,16 @@ const commitMove = (state: Match, move: string, comment: string): Match => {
   let captureReaction = playerMoved ? '' : state.captureReaction
   if (captured) {
     const name = standardPieceName(captured)
-    const reaction = playerMoved ? `おっと、${name}を取られましたね。` : `失礼、${name}を一枚いただきます。`
+    const reaction = playerMoved ? `あっ、${name}を取られた！ 😮` : `おっ、${name}いただきっ！ 🙌`
     captureReaction = [captureReaction, reaction].filter(Boolean).join(' ')
   }
   const history = [...state.history, {sfen: position.sfen, checked: position.checked}]
   let result = ''
   if (!legalMoves(position).length) {
     if (position.color === Color.BLACK) {
-      result = '後手の勝ちです。対局ありがとうございました。'
+      result = 'こっちの勝ちだね！対局ありがと〜 👋'
     } else {
-      result = '参りました。先手の勝ちです。'
+      result = '参った〜！そっちの勝ち！おめでとう 🎉👏'
     }
   } else {
     result = repetition(history)
@@ -140,11 +141,11 @@ export const reduce = (state: Match, action: Action): Match => {
   if (action.type === 'restart') return {...initial, round: state.round + 1}
   if (state.ended) return state
   if (action.type === 'resign') {
-    return {...state, ended: true, comment: '対局ありがとうございました。また指しましょう。'}
+    return {...state, ended: true, comment: '対局ありがと！また指そうね 👋😊'}
   }
   if (action.type === 'move') {
     if (state.position.color !== Color.BLACK) return state
-    return commitMove(state, action.move, '考えています…')
+    return commitMove(state, action.move, 'ちょっと考え中… 🤔')
   }
   if (state.position.color !== Color.WHITE || action.round !== state.round || action.ply !== state.history.length) {
     return state

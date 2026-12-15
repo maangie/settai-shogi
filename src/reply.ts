@@ -58,9 +58,13 @@ export const chooseReply = ({capturedValue, candidates}: ReplyInput): Reply => {
   if (alternative) {
     return {
       move: alternative.move,
-      comment: alternative.comment ?? 'そこを取った後が気になりまして。こちらを指してみます。',
+      comment: alternative.comment ?? 'うーん、そこを取ったあとの展開、ちょっと怖いな〜 👀 こっちにしとこ！',
       overlooked: true,
     }
   }
-  return {move: best.move, comment: 'なるほど。こう応じてみます。', overlooked: false}
+  return {
+    move: best.move,
+    comment: best.comment ?? 'おっ、そう来たか！じゃあ、こっちはこれでいくね 😄',
+    overlooked: false,
+  }
 }
