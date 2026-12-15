@@ -3,6 +3,8 @@ import {standardPieceName} from '../vendor/tsshogi/src/piece'
 import {Position} from '../vendor/tsshogi/src/position'
 import {advance, legalMoves} from './rules'
 import {captureAt, selectReply} from './opponent'
+import {scenarios} from './opening'
+import {chooseReply} from './reply'
 
 /** 初期局面または着手後の局面に関する履歴。 */
 type History = {
@@ -41,6 +43,8 @@ type Action =
   }
 
 const startingPosition = new Position()
+const afterFirstMove = advance(startingPosition, '7g7f')
+const scenarioStart = afterFirstMove && advance(afterFirstMove, '3c3d')
 export const initial: Match = {
   position: startingPosition,
   history: [{sfen: startingPosition.sfen, checked: false}],
@@ -132,6 +136,30 @@ const commitMove = (state: Match, move: string, comment: string): Match => {
 }
 
 /**
+ * 序盤の所定の局面に合う応手と台詞を取得する。
+ * @param state プレイヤーが指した直後の対局状態。
+ * @returns シナリオの応手。該当しない場合は null。
+ */
+const openingReply = (state: Match) => {
+  const previous = state.history.at(-2)?.sfen
+  const matchesOpening = state.history.length === 4 && previous === scenarioStart?.sfen
+  const edgePawnFirst = state.history.length === 2 && (state.lastMove === '1g1f' || state.lastMove === '9g9f')
+  if (!matchesOpening && !edgePawnFirst) return null
+  if (!Object.hasOwn(scenarios, state.lastMove)) return null
+  const scenario = scenarios[state.lastMove as keyof typeof scenarios]
+  const candidates = scenario.candidates.filter(
+    /**
+     * 現在の盤面で応手を指せるか確認する。
+     * @param candidate シナリオで用意された候補。
+     * @returns 応手が合法かどうか。
+     */
+    (candidate) => advance(state.position, candidate.move) !== null
+  )
+  if (!candidates.length) return null
+  return chooseReply({capturedValue: state.capturedValue, candidates})
+}
+
+/**
  * 対局への操作を反映する。
  * @param state 現在の対局状態。
  * @param action 着手、応手、投了または再開。
@@ -150,6 +178,6 @@ export const reduce = (state: Match, action: Action): Match => {
   if (state.position.color !== Color.WHITE || action.round !== state.round || action.ply !== state.history.length) {
     return state
   }
-  const reply = selectReply(state.position, state.capturedValue, state.history.length)
+  const reply = openingReply(state) ?? selectReply(state.position, state.capturedValue, state.history.length)
   return reply ? commitMove(state, reply.move, reply.comment) : state
 }
