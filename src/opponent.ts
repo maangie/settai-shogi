@@ -3,7 +3,7 @@ import type {Move} from '../vendor/tsshogi/src/move'
 import {Color} from '../vendor/tsshogi/src/color'
 import {Square} from '../vendor/tsshogi/src/square'
 import type {Position} from '../vendor/tsshogi/src/position'
-import {chooseReply} from './reply.mjs'
+import {chooseReply} from './reply'
 import {advance, legalMoves} from './rules'
 
 const values: Partial<Record<PieceType, number>> = {
@@ -74,22 +74,37 @@ const lookAhead = (position: Position) => {
  * @returns 応手とコメント。
  */
 export const selectReply = (position: Position, capturedValue: number, ply: number) => {
-  const candidates = legalMoves(position).map((move, index) => {
-    const next = position.clone()
-    next.doMove(move)
-    const opponentCaptures = legalMoves(next, true)
-    const captureValue = value(move.capturedPieceType)
-    const recaptured = opponentCaptures.some((reply) => reply.to.equals(move.to))
-    const recaptureValue = recaptured ? value(move.pieceType) : 0
-    const advanceBonus = move.from instanceof Square ? (move.to.rank - move.from.rank) * 0.16 : -0.15
-    const variety = ((index * 17 + ply * 13) % 29) / 300
-    const kingPenalty = move.pieceType === PieceType.KING ? 0.7 : 0
-    const captureCost = captureValue ? value(move.pieceType) * 0.06 : 0
-    const risk = Math.max(recaptureValue, captureThreat(next, opponentCaptures))
-    const score = captureValue - risk * 1.25 + advanceBonus + variety - kingPenalty - captureCost +
-      (move.promote ? 0.8 : 0) + (next.checked ? 0.25 : 0)
-    return {move: move.usi, score, captureValue, recaptureValue, next}
-  })
+  const candidates = legalMoves(position).map(
+    /**
+     * 応手候補に点数を付ける。
+     * @param move 合法な応手候補。
+     * @param index 候補一覧での位置。
+     * @returns 着手後の局面と評価を含む候補。
+     */
+    (move, index) => {
+      const next = position.clone()
+      next.doMove(move)
+      const opponentCaptures = legalMoves(next, true)
+      const captureValue = value(move.capturedPieceType)
+      const recaptured = opponentCaptures.some(
+        /**
+         * 直前の着手先で取り返す手か確認する。
+         * @param reply 先手の駒を取る指し手。
+         * @returns 着手先が一致するか。
+         */
+        (reply) => reply.to.equals(move.to)
+      )
+      const recaptureValue = recaptured ? value(move.pieceType) : 0
+      const advanceBonus = move.from instanceof Square ? (move.to.rank - move.from.rank) * 0.16 : -0.15
+      const variety = ((index * 17 + ply * 13) % 29) / 300
+      const kingPenalty = move.pieceType === PieceType.KING ? 0.7 : 0
+      const captureCost = captureValue ? value(move.pieceType) * 0.06 : 0
+      const risk = Math.max(recaptureValue, captureThreat(next, opponentCaptures))
+      const score = captureValue - risk * 1.25 + advanceBonus + variety - kingPenalty - captureCost +
+        (move.promote ? 0.8 : 0) + (next.checked ? 0.25 : 0)
+      return {move: move.usi, score, captureValue, recaptureValue, next}
+    }
+  )
   if (!candidates.length) return null
   candidates.sort(
     /**

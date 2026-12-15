@@ -4,23 +4,41 @@ import {Position} from '../vendor/tsshogi/src/position'
 import {advance, legalMoves} from './rules'
 import {captureAt, selectReply} from './opponent'
 
-type History = {sfen: string; checked: boolean}
-type Match = {
-  position: Position
-  history: History[]
-  lastMove: string
-  comment: string
-  captureReaction: string
-  ended: boolean
-  round: number
-  capturedValue: number
+/** 初期局面または着手後の局面に関する履歴。 */
+type History = {
+  sfen: string // 盤面、持ち駒、手番を表す SFEN。
+  checked: boolean // 次の手番の玉に王手がかかっているか。
 }
 
+/** 対局の現在の状態。 */
+type Match = {
+  position: Position // 現在の局面。
+  history: History[] // 初期局面からの局面履歴。
+  lastMove: string // 直前の指し手を表す USI 文字列。
+  comment: string // 対局中に表示する台詞。
+  captureReaction: string // 駒取りに対する台詞。
+  ended: boolean // 対局が終了したか。
+  round: number // 再開前の応手を無効にするための対局番号。
+  capturedValue: number // 直前の着手で取った駒の価値。
+}
+
+/** 対局状態を更新する操作。 */
 type Action =
-  | {type: 'move'; move: string}
-  | {type: 'reply'; round: number; ply: number}
-  | {type: 'restart'}
-  | {type: 'resign'}
+  | {
+    type: 'move' // プレイヤーの着手を実行する操作。
+    move: string // USI 形式の指し手。
+  }
+  | {
+    type: 'reply' // 後手の応手を実行する操作。
+    round: number // 応手を予約したときの対局番号。
+    ply: number // 応手を予約したときの局面履歴の長さ。
+  }
+  | {
+    type: 'restart' // 対局を初期局面から始め直す操作。
+  }
+  | {
+    type: 'resign' // 対局を投了で終える操作。
+  }
 
 const startingPosition = new Position()
 export const initial: Match = {
@@ -41,13 +59,36 @@ export const initial: Match = {
  */
 const repetition = (history: History[]) => {
   const target = history.at(-1)?.sfen
-  const occurrences = history.flatMap(({sfen}, index) => sfen === target ? [index] : [])
+  const occurrences = history.flatMap(
+    /**
+     * 同じ局面が出現した位置を抽出する。
+     * @param entry 局面履歴の項目。
+     * @param index 履歴上の位置。
+     * @returns 同じ局面なら位置を含む配列。
+     */
+    ({sfen}, index) => sfen === target ? [index] : []
+  )
   if (occurrences.length < 4) return ''
   const start = occurrences[occurrences.length - 4]
   const cycle = history.slice(start + 1)
   for (const parity of [0, 1]) {
-    const checks = cycle.filter((_, index) => index % 2 === parity)
-    if (checks.length && checks.every(({checked}) => checked)) {
+    const checks = cycle.filter(
+      /**
+       * 片方の手番の局面を抽出する。
+       * @param _ 未使用の履歴項目。
+       * @param index 繰り返し区間での位置。
+       * @returns 指定した側の着手か。
+       */
+      (_, index) => index % 2 === parity
+    )
+    if (checks.length && checks.every(
+      /**
+       * 着手後に王手がかかっているか確認する。
+       * @param entry 着手後の局面履歴。
+       * @returns 王手がかかっているか。
+       */
+      ({checked}) => checked
+    )) {
       return (start + parity) % 2 === 0 ? '先手の連続王手で後手の勝ちです。' : '後手の連続王手で先手の勝ちです。'
     }
   }
@@ -75,7 +116,11 @@ const commitMove = (state: Match, move: string, comment: string): Match => {
   const history = [...state.history, {sfen: position.sfen, checked: position.checked}]
   let result = ''
   if (!legalMoves(position).length) {
-    result = position.color === Color.BLACK ? '後手の勝ちです。対局ありがとうございました。' : '参りました。先手の勝ちです。'
+    if (position.color === Color.BLACK) {
+      result = '後手の勝ちです。対局ありがとうございました。'
+    } else {
+      result = '参りました。先手の勝ちです。'
+    }
   } else {
     result = repetition(history)
   }
@@ -94,7 +139,9 @@ const commitMove = (state: Match, move: string, comment: string): Match => {
 export const reduce = (state: Match, action: Action): Match => {
   if (action.type === 'restart') return {...initial, round: state.round + 1}
   if (state.ended) return state
-  if (action.type === 'resign') return {...state, ended: true, comment: '対局ありがとうございました。また指しましょう。'}
+  if (action.type === 'resign') {
+    return {...state, ended: true, comment: '対局ありがとうございました。また指しましょう。'}
+  }
   if (action.type === 'move') {
     if (state.position.color !== Color.BLACK) return state
     return commitMove(state, action.move, '考えています…')
